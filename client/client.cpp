@@ -9,7 +9,7 @@
 #include <cstring>
 #include <cstdio>
 
-// ---------- разбор ответа "status=OK;payload=...;role=admin" ----------
+
 static std::map<std::string, std::string> parse_kv(const std::string& s, char sep) {
     std::map<std::string, std::string> out;
     std::stringstream ss(s);
@@ -22,7 +22,7 @@ static std::map<std::string, std::string> parse_kv(const std::string& s, char se
     return out;
 }
 
-// "film=1~Матрица~фантастика~136|..." -> vector<map<поле,значение>>
+
 static std::vector<std::map<std::string, std::string>>
 parse_payload(const std::string& payload, const std::vector<std::string>& keys) {
     std::vector<std::map<std::string, std::string>> rows;
@@ -55,7 +55,7 @@ static bool is_ok(const std::string& r) {
     return r.find("status=OK") != std::string::npos;
 }
 
-// ---------- просмотр ----------
+
 static void show_films(int fd) {
     auto r = call(fd, "cmd=LIST_FILMS");
     if (!is_ok(r)) { std::cout << "  Ошибка: " << r << "\n"; return; }
@@ -171,7 +171,7 @@ static void show_stats(int fd, bool is_admin) {
     std::cout << "  Отменённых броней: " << kv["cancelled"] << "\n";
 }
 
-// ---------- админ: фильмы ----------
+
 static void admin_add_film(int fd) {
     std::string title, genre;
     int dur;
@@ -213,7 +213,7 @@ static void admin_del_film(int fd) {
     else std::cout << "  ✗ Ошибка: " << r << "\n";
 }
 
-// ---------- админ: сеансы ----------
+
 static void admin_list_all_sessions(int fd) {
     auto r = call(fd, "cmd=LIST_ALL_SESSIONS");
     if (!is_ok(r)) { std::cout << "  Ошибка: " << r << "\n"; return; }
@@ -266,9 +266,7 @@ static void admin_del_session(int fd) {
     else std::cout << "  ✗ Ошибка: " << r << "\n";
 }
 
-// ---------- main ----------
-int main() {
-    // ---------- выбор режима ----------
+
     std::cout << "1. Вход\n2. Регистрация\n> ";
     int mode; std::cin >> mode;
 
@@ -287,7 +285,7 @@ int main() {
 
     std::string r;
 
-    // ---------- регистрация ----------
+
     if (mode == 2) {
         r = call(fd, "cmd=REGISTER;login=" + login + ";password=" + pass);
         if (is_ok(r)) {
@@ -303,7 +301,7 @@ int main() {
         return 0;
     }
 
-    // ---------- вход ----------
+
     r = call(fd, "cmd=LOGIN;login=" + login + ";password=" + pass);
     if (!is_ok(r)) {
         std::cout << "Ошибка входа (неверный логин или пароль)\n";
@@ -376,4 +374,3 @@ int main() {
     }
     close(fd);
     std::cout << "До свидания!\n";
-}
