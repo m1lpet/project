@@ -1,0 +1,24 @@
+# сборка
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+Makefile
+cmake_install.cmake
+
+# бинарники только в build/ (не в корне!)
+/build/server
+/build/client
+/build/test_logic
+
+# базы
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# редакторы
+.vscode/
+.idea/
+*.swp
+.DS_Store
