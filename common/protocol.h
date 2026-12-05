@@ -6,9 +6,6 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
-// Формат: 4 байта (big-endian) длина + JSON-строка.
-// Для простоты "JSON" здесь — плоский текст вида "cmd=BOOK;session_id=1;seat_id=2".
-// В реальном проекте подключите nlohmann/json.
 
 inline bool send_all(int fd, const char* buf, size_t n) {
     size_t sent = 0;
