@@ -53,7 +53,7 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
         return ok("user_id=" + std::to_string(db_.last_id()));
     }
 
-    // ---------- покупатель: просмотр ----------
+    // ---------- просмотр ----------
     if (m.cmd == "LIST_FILMS") {
         std::string body;
         for (auto& r : db_.query("SELECT id,title,genre,duration_min FROM films"))
@@ -89,16 +89,27 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
         return ok("payload=" + body);
     }
 
-    // ---------- покупатель: бронирование ----------
+    // ---------- бронирование (row/seat) ----------
     if (m.cmd == "BOOK") {
         if (!user) return err("AUTH_REQUIRED");
         int sid  = to_int(m.p.count("session_id") ? m.p.at("session_id") : "");
-        int seat = to_int(m.p.count("seat_id")    ? m.p.at("seat_id")    : "");
-        if (sid < 0 || seat < 0) return err("BAD_REQUEST");
+        int row  = to_int(m.p.count("row")        ? m.p.at("row")        : "");
+        int seat = to_int(m.p.count("seat")       ? m.p.at("seat")       : "");
+        if (sid < 0 || row < 1 || seat < 1) return err("BAD_REQUEST");
+
+        auto r = db_.query(
+            "SELECT se.id FROM sessions ss "
+            "JOIN seats se ON se.hall_id = ss.hall_id "
+            "WHERE ss.id=? AND se.row_no=? AND se.seat_no=?",
+            { std::to_string(sid), std::to_string(row), std::to_string(seat) });
+        if (r.empty())
+            return err("NOT_FOUND", "Место не найдено");
+        int seat_id = std::stoi(r[0]["id"]);
+
         try {
             db_.exec("INSERT INTO bookings(session_id,seat_id,user_id,status) "
                      "VALUES(?,?,?,'active')",
-                     { std::to_string(sid), std::to_string(seat),
+                     { std::to_string(sid), std::to_string(seat_id),
                        std::to_string(user->id) });
         } catch (const std::exception&) {
             return err("SEAT_TAKEN", "Место уже занято");

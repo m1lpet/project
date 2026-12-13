@@ -4,11 +4,11 @@
 #include <sstream>
 #include <vector>
 #include <map>
+#include <tuple>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <cstring>
 #include <cstdio>
-
 
 static std::map<std::string, std::string> parse_kv(const std::string& s, char sep) {
     std::map<std::string, std::string> out;
@@ -21,7 +21,6 @@ static std::map<std::string, std::string> parse_kv(const std::string& s, char se
     }
     return out;
 }
-
 
 static std::vector<std::map<std::string, std::string>>
 parse_payload(const std::string& payload, const std::vector<std::string>& keys) {
@@ -54,7 +53,6 @@ static std::string call(int fd, const std::string& raw) {
 static bool is_ok(const std::string& r) {
     return r.find("status=OK") != std::string::npos;
 }
-
 
 static void show_films(int fd) {
     auto r = call(fd, "cmd=LIST_FILMS");
@@ -102,30 +100,34 @@ static void show_seats(int fd) {
     std::map<int, std::vector<std::pair<int,bool>>> by_row;
     for (auto& row : rows) {
         int rn = std::stoi(row["row"]);
-        int sid_ = std::stoi(row["id"]);
+        int sn = std::stoi(row["seat"]);
         bool taken = row["taken"] == "1";
-        by_row[rn].push_back({sid_, taken});
+        by_row[rn].push_back({sn, taken});
     }
-    std::cout << "  Свободно: [ ]   Занято: [X]   (в скобках — id места)\n";
+    std::cout << "  Формат: [ряд-место]   Свободно: [ ]   Занято: [X]\n";
     for (auto& [rn, seats] : by_row) {
         printf("  Ряд %d: ", rn);
-        for (auto& [id, taken] : seats)
-            printf("[%s%d] ", taken ? "X" : " ", id);
+        for (auto& [sn, taken] : seats)
+            printf("[%s%d-%d] ", taken ? "X" : " ", rn, sn);
         std::cout << "\n";
     }
 }
 
 static void do_book(int fd) {
-    int sid, seat;
+    int sid, row, seat;
     std::cout << "  ID сеанса: "; std::cin >> sid;
-    std::cout << "  ID места:  "; std::cin >> seat;
+    std::cout << "  Ряд:       "; std::cin >> row;
+    std::cout << "  Место:     "; std::cin >> seat;
     auto r = call(fd, "cmd=BOOK;session_id=" + std::to_string(sid) +
-                       ";seat_id=" + std::to_string(seat));
+                       ";row=" + std::to_string(row) +
+                       ";seat=" + std::to_string(seat));
     if (is_ok(r)) {
         auto kv = parse_kv(r, ';');
         std::cout << "  ✓ Бронь создана, номер: " << kv["booking_id"] << "\n";
     } else if (r.find("SEAT_TAKEN") != std::string::npos) {
         std::cout << "  ✗ Это место уже занято\n";
+    } else if (r.find("NOT_FOUND") != std::string::npos) {
+        std::cout << "  ✗ Такого места нет в этом зале\n";
     } else if (r.find("AUTH_REQUIRED") != std::string::npos) {
         std::cout << "  ✗ Нужно войти\n";
     } else {
@@ -171,7 +173,6 @@ static void show_stats(int fd, bool is_admin) {
     std::cout << "  Отменённых броней: " << kv["cancelled"] << "\n";
 }
 
-
 static void admin_add_film(int fd) {
     std::string title, genre;
     int dur;
@@ -212,7 +213,6 @@ static void admin_del_film(int fd) {
         std::cout << "  ✗ Нельзя удалить: сначала удалите сеансы этого фильма\n";
     else std::cout << "  ✗ Ошибка: " << r << "\n";
 }
-
 
 static void admin_list_all_sessions(int fd) {
     auto r = call(fd, "cmd=LIST_ALL_SESSIONS");
@@ -266,7 +266,7 @@ static void admin_del_session(int fd) {
     else std::cout << "  ✗ Ошибка: " << r << "\n";
 }
 
-
+int main() {
     std::cout << "1. Вход\n2. Регистрация\n> ";
     int mode; std::cin >> mode;
 
@@ -285,7 +285,6 @@ static void admin_del_session(int fd) {
 
     std::string r;
 
-
     if (mode == 2) {
         r = call(fd, "cmd=REGISTER;login=" + login + ";password=" + pass);
         if (is_ok(r)) {
@@ -300,7 +299,6 @@ static void admin_del_session(int fd) {
         close(fd);
         return 0;
     }
-
 
     r = call(fd, "cmd=LOGIN;login=" + login + ";password=" + pass);
     if (!is_ok(r)) {
@@ -374,3 +372,5 @@ static void admin_del_session(int fd) {
     }
     close(fd);
     std::cout << "До свидания!\n";
+    return 0;
+}

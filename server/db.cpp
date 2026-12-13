@@ -77,6 +77,7 @@ std::vector<Row> Database::query(const std::string& sql, const std::vector<std::
     return rows;
 }
 
+
 long long Database::last_id() {
     std::lock_guard<std::mutex> lk(mu_);
     return sqlite3_last_insert_rowid(db_);
