@@ -13,3 +13,6 @@ target_link_libraries(client PRIVATE Threads::Threads)
 
 add_executable(test_logic tests/test_logic.cpp server/logic.cpp server/db.cpp)
 target_link_libraries(test_logic PRIVATE Threads::Threads SQLite::SQLite3)
+
+add_executable(test_protocol tests/test_protocol.cpp)
+target_link_libraries(test_protocol PRIVATE Threads::Threads)
