@@ -77,14 +77,12 @@ std::vector<Row> Database::query(const std::string& sql, const std::vector<std::
     return rows;
 }
 
-
 long long Database::last_id() {
     std::lock_guard<std::mutex> lk(mu_);
     return sqlite3_last_insert_rowid(db_);
 }
 
 void Database::init() {
-    // ---------- схема ----------
     exec(R"SQL(
     PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS films(id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -99,7 +97,7 @@ void Database::init() {
     CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,
         login TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
         role TEXT NOT NULL DEFAULT 'buyer');
-    CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY AUTOINCREMENT,
+    CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,
         session_id INTEGER, seat_id INTEGER, user_id INTEGER,
         status TEXT NOT NULL DEFAULT 'active',
         created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -107,18 +105,13 @@ void Database::init() {
         ON bookings(session_id,seat_id) WHERE status='active';
     )SQL");
 
-    // ---------- демо-данные: только если пусто ----------
     auto c = query("SELECT COUNT(*) AS c FROM films");
     if (!c.empty() && c[0]["c"] == "0") {
-        // фильм
         exec("INSERT INTO films(title,genre,duration_min) VALUES('Матрица','фантастика',136);");
+        exec("INSERT INTO halls(name,rows_count,seats_per_row) VALUES('Зал 1',3,4);");
+        exec("INSERT INTO halls(name,rows_count,seats_per_row) VALUES('Зал 2',4,6);");
+        exec("INSERT INTO halls(name,rows_count,seats_per_row) VALUES('Зал 3',5,8);");
 
-        // три зала разной вместимости
-        exec("INSERT INTO halls(name,rows_count,seats_per_row) VALUES('Зал 1',3,4);");  // 12 мест
-        exec("INSERT INTO halls(name,rows_count,seats_per_row) VALUES('Зал 2',4,6);");  // 24 места
-        exec("INSERT INTO halls(name,rows_count,seats_per_row) VALUES('Зал 3',5,8);");  // 40 мест
-
-        // места для каждого зала
         struct Hall { int id, rows, seats; };
         Hall halls[] = { {1,3,4}, {2,4,6}, {3,5,8} };
         for (auto& h : halls)
@@ -127,7 +120,6 @@ void Database::init() {
                     exec("INSERT INTO seats(hall_id,row_no,seat_no) VALUES(?,?,?)",
                          { std::to_string(h.id), std::to_string(r), std::to_string(s) });
 
-        // по одному сеансу в каждом зале
         exec("INSERT INTO sessions(film_id,hall_id,start_time,price) "
              "VALUES(1,1,'2025-01-10 18:00',350);");
         exec("INSERT INTO sessions(film_id,hall_id,start_time,price) "
@@ -135,7 +127,6 @@ void Database::init() {
         exec("INSERT INTO sessions(film_id,hall_id,start_time,price) "
              "VALUES(1,3,'2025-01-10 22:00',450);");
 
-        // пользователи
         exec("INSERT INTO users(login,password,role) VALUES('admin','admin','admin');");
         exec("INSERT INTO users(login,password,role) VALUES('user','user','buyer');");
     }

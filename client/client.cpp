@@ -169,8 +169,31 @@ static void show_stats(int fd, bool is_admin) {
     auto r = call(fd, "cmd=STATS");
     if (!is_ok(r)) { std::cout << "  Ошибка: " << r << "\n"; return; }
     auto kv = parse_kv(r, ';');
-    std::cout << "  Активных броней:   " << kv["active"] << "\n";
-    std::cout << "  Отменённых броней: " << kv["cancelled"] << "\n";
+
+    std::cout << "  ┌────────────────────────────┬──────────┐\n";
+    std::cout << "  │ Показатель                 │ Значение │\n";
+    std::cout << "  ├────────────────────────────┼──────────┤\n";
+    printf("  │ Активных броней            │ %-8s │\n", kv["active"].c_str());
+    printf("  │ Всего мест (все залы)      │ %-8s │\n", kv["seats_total"].c_str());
+    printf("  │ Занято                     │ %-8s │\n", kv["seats_taken"].c_str());
+    printf("  │ Свободно (глобально)       │ %-8s │\n", kv["seats_free"].c_str());
+    printf("  │ Фильмов                    │ %-8s │\n", kv["films"].c_str());
+    printf("  │ Сеансов                    │ %-8s │\n", kv["sessions"].c_str());
+    printf("  │ Залов                      │ %-8s │\n", kv["halls"].c_str());
+    std::cout << "  └────────────────────────────┴──────────┘\n";
+
+    auto rows = parse_payload(kv["payload"], {"id", "title", "hall", "total", "taken", "free"});
+    if (!rows.empty()) {
+        std::cout << "\n  По сеансам:\n";
+        std::cout << "  ┌────┬─────────────────────┬──────────┬───────┬────────┬──────────┐\n";
+        std::cout << "  │ ID │ Фильм               │ Зал      │ Всего │ Занято │ Свободно │\n";
+        std::cout << "  ├────┼─────────────────────┼──────────┼───────┼────────┼──────────┤\n";
+        for (auto& row : rows)
+            printf("  │ %-2s │ %-19s │ %-8s │ %-5s │ %-6s │ %-8s │\n",
+                   row["id"].c_str(), row["title"].c_str(), row["hall"].c_str(),
+                   row["total"].c_str(), row["taken"].c_str(), row["free"].c_str());
+        std::cout << "  └────┴─────────────────────┴──────────┴───────┴────────┴──────────┘\n";
+    }
 }
 
 static void admin_add_film(int fd) {

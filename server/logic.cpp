@@ -116,12 +116,13 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
         }
         return ok("booking_id=" + std::to_string(db_.last_id()));
     }
+
+    // ---------- отмена (физическое удаление) ----------
     if (m.cmd == "CANCEL") {
         if (!user) return err("AUTH_REQUIRED");
         int bid = to_int(m.p.count("booking_id") ? m.p.at("booking_id") : "");
         try {
-            db_.exec("UPDATE bookings SET status='cancelled' "
-                     "WHERE id=? AND user_id=? AND status='active'",
+            db_.exec("DELETE FROM bookings WHERE id=? AND user_id=?",
                      { std::to_string(bid), std::to_string(user->id) });
         } catch (const std::exception&) {
             return err("NOT_FOUND");
@@ -148,17 +149,56 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
         return ok("payload=" + body);
     }
 
-    // ---------- статистика ----------
+    // ---------- статистика (без cancelled, не мешает ID) ----------
     if (m.cmd == "STATS") {
         if (!user || user->role != "admin") return err("AUTH_REQUIRED");
-        int active = 0, cancelled = 0;
+
+        int active = 0;
+        for (auto& r : db_.query("SELECT COUNT(*) AS c FROM bookings"))
+            active = std::stoi(r["c"]);
+
+        int total_seats = 0;
         for (auto& r : db_.query(
-                "SELECT status,COUNT(*) AS c FROM bookings GROUP BY status")) {
-            if (r["status"] == "active") active = std::stoi(r["c"]);
-            else if (r["status"] == "cancelled") cancelled = std::stoi(r["c"]);
+                "SELECT COALESCE(SUM(rows_count * seats_per_row),0) AS c FROM halls"))
+            total_seats = std::stoi(r["c"]);
+
+        int films = 0, sessions = 0, halls = 0;
+        for (auto& r : db_.query("SELECT COUNT(*) AS c FROM films"))
+            films = std::stoi(r["c"]);
+        for (auto& r : db_.query("SELECT COUNT(*) AS c FROM sessions"))
+            sessions = std::stoi(r["c"]);
+        for (auto& r : db_.query("SELECT COUNT(*) AS c FROM halls"))
+            halls = std::stoi(r["c"]);
+
+        int seats_taken = active;
+        int seats_free  = total_seats - seats_taken;
+        if (seats_free < 0) seats_free = 0;
+
+        std::string body;
+        for (auto& r : db_.query(
+                "SELECT s.id, f.title, h.name AS hall, "
+                "(h.rows_count * h.seats_per_row) AS total, "
+                "(SELECT COUNT(*) FROM bookings b WHERE b.session_id=s.id) AS taken "
+                "FROM sessions s "
+                "JOIN films f ON f.id=s.film_id "
+                "JOIN halls h ON h.id=s.hall_id "
+                "ORDER BY s.id")) {
+            int total = std::stoi(r["total"]);
+            int taken = std::stoi(r["taken"]);
+            int free_ = total - taken;
+            body += "stat=" + r["id"] + "~" + r["title"] + "~" + r["hall"] + "~" +
+                    std::to_string(total) + "~" + std::to_string(taken) + "~" +
+                    std::to_string(free_) + "|";
         }
+
         return ok("active=" + std::to_string(active) +
-                  ";cancelled=" + std::to_string(cancelled));
+                  ";seats_total=" + std::to_string(total_seats) +
+                  ";seats_taken=" + std::to_string(seats_taken) +
+                  ";seats_free=" + std::to_string(seats_free) +
+                  ";films=" + std::to_string(films) +
+                  ";sessions=" + std::to_string(sessions) +
+                  ";halls=" + std::to_string(halls) +
+                  ";payload=" + body);
     }
 
     // ---------- админ: фильмы ----------
