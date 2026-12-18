@@ -74,7 +74,7 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
     }
     if (m.cmd == "GET_SEATS") {
         int sid = to_int(m.p.count("session_id") ? m.p.at("session_id") : "");
-        if (sid < 0) return err("BAD_REQUEST");
+        if (sid <= 0) return err("BAD_REQUEST");
         std::string body;
         for (auto& r : db_.query(
                 "SELECT se.id, se.row_no, se.seat_no, "
@@ -95,7 +95,7 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
         int sid  = to_int(m.p.count("session_id") ? m.p.at("session_id") : "");
         int row  = to_int(m.p.count("row")        ? m.p.at("row")        : "");
         int seat = to_int(m.p.count("seat")       ? m.p.at("seat")       : "");
-        if (sid < 0 || row < 1 || seat < 1) return err("BAD_REQUEST");
+        if (sid <= 0 || row < 1 || seat < 1) return err("BAD_REQUEST");
 
         auto r = db_.query(
             "SELECT se.id FROM sessions ss "
@@ -121,6 +121,7 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
     if (m.cmd == "CANCEL") {
         if (!user) return err("AUTH_REQUIRED");
         int bid = to_int(m.p.count("booking_id") ? m.p.at("booking_id") : "");
+        if (bid <= 0) return err("BAD_REQUEST");
         try {
             db_.exec("DELETE FROM bookings WHERE id=? AND user_id=?",
                      { std::to_string(bid), std::to_string(user->id) });
@@ -219,7 +220,7 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
     if (m.cmd == "EDIT_FILM") {
         if (!user || user->role != "admin") return err("AUTH_REQUIRED");
         int id = to_int(m.p.count("id") ? m.p.at("id") : "");
-        if (id < 0) return err("BAD_REQUEST");
+        if (id <= 0) return err("BAD_REQUEST");
         std::string title = m.p.count("title")    ? m.p.at("title")    : "";
         std::string genre = m.p.count("genre")    ? m.p.at("genre")    : "";
         std::string dur   = m.p.count("duration") ? m.p.at("duration") : "0";
@@ -236,7 +237,7 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
     if (m.cmd == "DEL_FILM") {
         if (!user || user->role != "admin") return err("AUTH_REQUIRED");
         int id = to_int(m.p.count("id") ? m.p.at("id") : "");
-        if (id < 0) return err("BAD_REQUEST");
+        if (id <= 0) return err("BAD_REQUEST");
         auto used = db_.query("SELECT COUNT(*) AS c FROM sessions WHERE film_id=?",
                               { std::to_string(id) });
         if (!used.empty() && used[0]["c"] != "0")
@@ -284,7 +285,7 @@ std::string Logic::handle(const Message& m, std::optional<User>& user) {
     if (m.cmd == "DEL_SESSION") {
         if (!user || user->role != "admin") return err("AUTH_REQUIRED");
         int id = to_int(m.p.count("id") ? m.p.at("id") : "");
-        if (id < 0) return err("BAD_REQUEST");
+        if (id <= 0) return err("BAD_REQUEST");
         auto used = db_.query(
             "SELECT COUNT(*) AS c FROM bookings WHERE session_id=? AND status='active'",
             { std::to_string(id) });
