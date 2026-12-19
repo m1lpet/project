@@ -17,6 +17,12 @@ add_executable(cinema_server
 target_include_directories(cinema_server PRIVATE server common)
 target_link_libraries(cinema_server PRIVATE SQLite::SQLite3 Threads::Threads)
 
+add_executable(cinema_client
+    client/client.cpp
+)
+target_include_directories(cinema_client PRIVATE client common)
+target_link_libraries(cinema_client PRIVATE Threads::Threads)
+
 add_library(cinema_core STATIC
     server/db.cpp
     server/logic.cpp
@@ -56,6 +62,12 @@ add_executable(test_client
 target_include_directories(test_client PRIVATE common server)
 target_link_libraries(test_client PRIVATE cinema_core GTest::gtest GTest::gtest_main)
 
+
+add_executable(test_client
+    tests/test_client.cpp
+)
+target_include_directories(test_client PRIVATE common server client)
+target_link_libraries(test_client PRIVATE cinema_core Threads::Threads)
 
 enable_testing()
 include(GoogleTest)
